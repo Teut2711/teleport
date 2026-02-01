@@ -13,12 +13,12 @@ class StrategyFactory:
     }
     
     @classmethod
-    def create_strategy(cls, strategy_name: str, weight_config: Dict[str, float] = None) -> OptimizationStrategy:
+    def create_strategy(cls, strategy_name: str) -> OptimizationStrategy:
         if strategy_name not in cls._strategies:
             raise ValueError(f"Unknown strategy: {strategy_name}. Available: {list(cls._strategies.keys())}")
         
         strategy_class = cls._strategies[strategy_name]
-        return strategy_class(weight_config)
+        return strategy_class()
     
     @classmethod
     def get_available_strategies(cls) -> list[str]:

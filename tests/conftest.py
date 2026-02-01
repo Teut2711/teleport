@@ -19,6 +19,9 @@ def redis_client():
             client.flushdb()
         except Exception:
             pass
+        client.close()
+
+
 
 
 @pytest.fixture(autouse=True)

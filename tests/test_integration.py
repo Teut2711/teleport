@@ -10,6 +10,15 @@ from app.cache.redis_client import RedisClient
 from app.models import Truck, OrderCreate
 
 
+# Initialize app state for tests
+@pytest.fixture(autouse=True)
+def setup_app_state():
+    redis_client = RedisClient("redis://localhost:6379")
+    app.state.cache_manager = OptimizationCacheService(redis_client)
+    yield
+    # Cleanup if needed
+
+
 class TestIntegration:
     
     @pytest.fixture
@@ -134,6 +143,11 @@ class TestIntegration:
         cache = OptimizationCacheService(redis_client)
         
         selected_ids, payout, weight, volume = strategy.optimize(truck, orders)
+        
+        # Convert NumPy types to Python types for JSON serialization
+        payout = int(payout)
+        weight = int(weight)
+        volume = int(volume)
         
         result = {
             "truck_id": truck.id,

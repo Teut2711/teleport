@@ -1,131 +1,137 @@
-from typing import List, Tuple, Dict
+from typing import List, Tuple
 from app.strategies.base import OptimizationStrategy
 from app.models import Truck, Order
 
 
 class ParetoOptimalStrategy(OptimizationStrategy):
-    def __init__(self, weight_config: dict = None):
-        super().__init__(weight_config)
-    
     def get_strategy_name(self) -> str:
         return "Pareto-Optimal Solutions"
-    
-    def optimize(self, truck: Truck, orders: List[Order]) -> Tuple[List[str], int, int, int]:
-        compatible_orders = self._filter_compatible_orders(truck, orders)
-        n = len(compatible_orders)
-        
+
+    def optimize(
+        self, truck: Truck, orders: List[Order]
+    ) -> Tuple[List[str], int, int, int]:
+        # ---------- Step 1: prefilter ----------
+        filtered = [
+            o
+            for o in orders
+            if o.weight_lbs <= truck.max_weight_lbs
+            and o.volume_cuft <= truck.max_volume_cuft
+        ]
+
+        n = len(filtered)
         if n == 0:
             return [], 0, 0, 0
-        
-        all_solutions = self._find_all_feasible_solutions(truck, compatible_orders)
-        pareto_solutions = self._find_pareto_optimal(all_solutions, truck)
-        
-        if not pareto_solutions:
-            return [], 0, 0, 0
-        
-        best_solution = self._select_best_from_pareto(pareto_solutions, truck)
-        
-        return (
-            best_solution["selected_ids"],
-            best_solution["total_payout"],
-            best_solution["total_weight"],
-            best_solution["total_volume"]
-        )
-    
-    def get_all_pareto_solutions(self, truck: Truck, orders: List[Order]) -> List[Dict]:
-        compatible_orders = self._filter_compatible_orders(truck, orders)
-        n = len(compatible_orders)
-        
-        if n == 0:
-            return []
-        
-        all_solutions = self._find_all_feasible_solutions(truck, compatible_orders)
-        return self._find_pareto_optimal(all_solutions, truck)
-    
-    def _find_all_feasible_solutions(self, truck: Truck, orders: List[Order]) -> List[Dict]:
-        n = len(orders)
-        solutions = []
-        
-        for mask in range(1 << n):
-            total_weight = 0
-            total_volume = 0
-            total_payout = 0
-            selected_ids = []
-            
-            for i in range(n):
-                if mask & (1 << i):
-                    order = orders[i]
-                    total_weight += order.weight_lbs
-                    total_volume += order.volume_cuft
-                    total_payout += order.payout_cents
-                    selected_ids.append(order.id)
-            
-            if (total_weight <= truck.max_weight_lbs and 
-                total_volume <= truck.max_volume_cuft):
-                
-                utilization_scores = self._calculate_utilization_scores(
-                    truck, total_weight, total_volume
+
+        # ---------- Step 2: conflict masks ----------
+        conflict = [0] * n
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    continue
+                a, b = filtered[i], filtered[j]
+
+                if a.origin != b.origin or a.destination != b.destination:
+                    conflict[i] |= 1 << j
+                    continue
+
+                if max(a.pickup_date, b.pickup_date) > min(
+                    a.delivery_date, b.delivery_date
+                ):
+                    conflict[i] |= 1 << j
+                    continue
+
+                if a.is_hazmat != b.is_hazmat:
+                    conflict[i] |= 1 << j
+
+        # ---------- Step 3: DP enumerate feasible ----------
+        size = 1 << n
+        total_w = [0] * size
+        total_v = [0] * size
+        total_p = [0] * size
+        valid = [False] * size
+        valid[0] = True
+
+        feasible_masks = []
+
+        for mask in range(1, size):
+            lsb = mask & -mask
+            i = lsb.bit_length() - 1
+            prev = mask ^ lsb
+
+            if not valid[prev]:
+                continue
+
+            if conflict[i] & prev:
+                continue
+
+            w = total_w[prev] + filtered[i].weight_lbs
+            v = total_v[prev] + filtered[i].volume_cuft
+
+            if w > truck.max_weight_lbs or v > truck.max_volume_cuft:
+                continue
+
+            total_w[mask] = w
+            total_v[mask] = v
+            total_p[mask] = total_p[prev] + filtered[i].payout_cents
+            valid[mask] = True
+            feasible_masks.append(mask)
+
+        # ---------- Step 4: Pareto filtering ----------
+        pareto = []
+
+        for m in feasible_masks:
+            dominated = False
+            for pm in pareto:
+                if (
+                    total_p[pm] >= total_p[m]
+                    and total_w[pm] >= total_w[m]
+                    and total_v[pm] >= total_v[m]
+                    and (
+                        total_p[pm] > total_p[m]
+                        or total_w[pm] > total_w[m]
+                        or total_v[pm] > total_v[m]
+                    )
+                ):
+                    dominated = True
+                    break
+
+            if dominated:
+                continue
+
+            # Remove solutions dominated by m
+            pareto = [
+                pm
+                for pm in pareto
+                if not (
+                    total_p[m] >= total_p[pm]
+                    and total_w[m] >= total_w[pm]
+                    and total_v[m] >= total_v[pm]
+                    and (
+                        total_p[m] > total_p[pm]
+                        or total_w[m] > total_w[pm]
+                        or total_v[m] > total_v[pm]
+                    )
                 )
-                
-                solutions.append({
-                    "selected_ids": selected_ids,
-                    "total_payout": total_payout,
-                    "total_weight": total_weight,
-                    "total_volume": total_volume,
-                    "weight_utilization": utilization_scores["weight_utilization"],
-                    "volume_utilization": utilization_scores["volume_utilization"],
-                    "combined_utilization": utilization_scores["combined_utilization"]
-                })
-        
-        return solutions
-    
-    def _find_pareto_optimal(self, solutions: List[Dict], truck: Truck) -> List[Dict]:
-        if not solutions:
-            return []
-        
-        pareto_solutions = []
-        
-        for i, solution in enumerate(solutions):
-            is_dominated = False
-            
-            for j, other_solution in enumerate(solutions):
-                if i != j:
-                    if (other_solution["total_payout"] >= solution["total_payout"] and
-                        other_solution["weight_utilization"] >= solution["weight_utilization"] and
-                        other_solution["volume_utilization"] >= solution["volume_utilization"] and
-                        (other_solution["total_payout"] > solution["total_payout"] or
-                         other_solution["weight_utilization"] > solution["weight_utilization"] or
-                         other_solution["volume_utilization"] > solution["volume_utilization"])):
-                        is_dominated = True
-                        break
-            
-            if not is_dominated:
-                pareto_solutions.append(solution)
-        
-        return pareto_solutions
-    
-    def _select_best_from_pareto(self, pareto_solutions: List[Dict], truck: Truck) -> Dict:
-        if not pareto_solutions:
-            return {}
-        
-        if self.weight_config["revenue_weight"] == 1.0 and \
-           self.weight_config["weight_utilization_weight"] == 0.0 and \
-           self.weight_config["volume_utilization_weight"] == 0.0:
-            return max(pareto_solutions, key=lambda x: x["total_payout"])
-        
-        best_solution = None
-        best_score = -1
-        
-        for solution in pareto_solutions:
-            score = self._calculate_weighted_score(
-                solution["total_payout"],
-                solution["total_weight"],
-                solution["total_volume"],
-                truck
-            )
-            
-            if score > best_score:
-                best_score = score
-                best_solution = solution
-        
-        return best_solution or pareto_solutions[0]
+            ]
+
+            pareto.append(m)
+
+        # ---------- Step 5: deterministic selection ----------
+        # Business rule: max payout → max utilization
+        best_mask = max(
+            pareto,
+            key=lambda m: (
+                total_p[m],
+                total_w[m] / truck.max_weight_lbs,
+                total_v[m] / truck.max_volume_cuft,
+            ),
+        )
+
+        selected_ids = [filtered[i].id for i in range(n) if best_mask & (1 << i)]
+
+        return (
+            selected_ids,
+            total_p[best_mask],
+            total_w[best_mask],
+            total_v[best_mask],
+        )

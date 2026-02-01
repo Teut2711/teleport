@@ -1,16 +1,9 @@
 from abc import ABC, abstractmethod
-from typing import List, Dict, Tuple
+from typing import List, Tuple
 from app.models import Truck, Order
-from app.config import truck_settings
 
 
 class OptimizationStrategy(ABC):
-    def __init__(self, weight_config: Dict[str, float] = None):
-        self.weight_config = weight_config or {
-            "revenue_weight": truck_settings.revenue_weight,
-            "weight_utilization_weight": truck_settings.weight_utilization_weight,
-            "volume_utilization_weight": truck_settings.volume_utilization_weight
-        }
     
     @abstractmethod
     def optimize(self, truck: Truck, orders: List[Order]) -> Tuple[List[str], int, int, int]:
@@ -20,51 +13,45 @@ class OptimizationStrategy(ABC):
     def get_strategy_name(self) -> str:
         pass
     
-    def _filter_compatible_orders(self, truck: Truck, orders: List[Order]) -> List[Order]:
-        if not orders:
-            return []
-            
-        compatible = []
-        base_route = None
-        hazmat_count = 0
-        
-        for order in orders:
-            if truck_settings.require_same_route:
-                if base_route is None:
-                    base_route = (order.origin, order.destination)
-                elif (order.origin, order.destination) != base_route:
-                    continue
-                
-            if order.is_hazmat:
-                if not truck_settings.allow_multiple_hazmat and hazmat_count >= truck_settings.max_hazmat_per_truck:
-                    continue
-                hazmat_count += 1
-                
-            if (order.weight_lbs > truck.max_weight_lbs or 
-                order.volume_cuft > truck.max_volume_cuft):
+    def prefilter_orders(self, truck: Truck, orders: List[Order]) -> List[Order]:
+        """Filter orders that fit individually in truck"""
+        out = []
+        for o in orders:
+            if o.weight_lbs > truck.max_weight_lbs:
                 continue
-                
-            compatible.append(order)
-            
-        return compatible
+            if o.volume_cuft > truck.max_volume_cuft:
+                continue
+            out.append(o)
+        return out
     
-    def _calculate_utilization_scores(self, truck: Truck, weight: int, volume: int) -> Dict[str, float]:
-        weight_util = (weight / truck.max_weight_lbs) * 100.0 if truck.max_weight_lbs > 0 else 0.0
-        volume_util = (volume / truck.max_volume_cuft) * 100.0 if truck.max_volume_cuft > 0 else 0.0
-        
-        return {
-            "weight_utilization": weight_util,
-            "volume_utilization": volume_util,
-            "combined_utilization": (weight_util + volume_util) / 2.0
-        }
+    def route_compatible(self, a: Order, b: Order) -> bool:
+        """Check if two orders have compatible routes"""
+        return a.origin == b.origin and a.destination == b.destination
     
-    def _calculate_weighted_score(self, payout: int, weight: int, volume: int, truck: Truck) -> float:
-        utilization_scores = self._calculate_utilization_scores(truck, weight, volume)
-        
-        score = (
-            payout * self.weight_config["revenue_weight"] +
-            utilization_scores["weight_utilization"] * self.weight_config["weight_utilization_weight"] * 1000 +
-            utilization_scores["volume_utilization"] * self.weight_config["volume_utilization_weight"] * 1000
-        )
-        
-        return score
+    def time_compatible(self, a: Order, b: Order) -> bool:
+        """Check if two orders have compatible time windows"""
+        latest_pickup = max(a.pickup_date, b.pickup_date)
+        earliest_delivery = min(a.delivery_date, b.delivery_date)
+        return latest_pickup <= earliest_delivery
+    
+    def hazmat_compatible(self, a: Order, b: Order) -> bool:
+        """Check if two orders have compatible hazmat status"""
+        return not (a.is_hazmat and not b.is_hazmat or
+                    b.is_hazmat and not a.is_hazmat)
+    
+    def build_conflict_masks(self, orders: List[Order]) -> List[int]:
+        """Build conflict masks for order incompatibility"""
+        n = len(orders)
+        conflict = [0] * n
+
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    continue
+                if (
+                    not self.route_compatible(orders[i], orders[j]) or
+                    not self.time_compatible(orders[i], orders[j]) or
+                    not self.hazmat_compatible(orders[i], orders[j])
+                ):
+                    conflict[i] |= 1 << j
+        return conflict

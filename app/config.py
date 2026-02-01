@@ -29,8 +29,7 @@ class TruckSettings(BaseSettings):
         env_prefix="TRUCK_"
     )
     
-    default_max_weight_lbs: int = 44000
-    default_max_volume_cuft: int = 3000
+
     max_orders_per_truck: int = 22
     weight_unit: str = "lbs"
     volume_unit: str = "cuft"
@@ -47,10 +46,7 @@ class TruckSettings(BaseSettings):
     
     # Strategy defaults
     default_strategy: str = "dp_bitmask"
-    revenue_weight: float = 1.0
-    weight_utilization_weight: float = 0.0
-    volume_utilization_weight: float = 0.0
-
+    
 
 settings = Settings()
 truck_settings = TruckSettings()

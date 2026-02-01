@@ -1,7 +1,7 @@
 import json
 import hashlib
 from typing import Optional, Dict, Any
-from app.models import Truck, Order, OptimizationResponse
+from app.models import Truck, Order
 from .redis_client import RedisClient
 
 
@@ -48,19 +48,31 @@ class OptimizationCacheService:
     
     def get_cached_optimization_result(self, truck: Truck, orders: list[Order]) -> Optional[Dict[str, Any]]:
         """Get cached optimization result"""
-        cache_key = self.key_generator._generate_optimization_cache_key(truck, orders)
-        cached_data = self.redis_client.get(cache_key)
-        
-        if cached_data:
-            return json.loads(cached_data)
-        return None
+        try:
+            cache_key = self.key_generator._generate_optimization_cache_key(truck, orders)
+            cached_data = self.redis_client.get(cache_key)
+            
+            if cached_data:
+                return json.loads(cached_data)
+            return None
+        except Exception:
+            # Graceful failure - return None if cache is unavailable
+            return None
     
     def cache_optimization_result(self, truck: Truck, orders: list[Order], result: Dict[str, Any]) -> None:
         """Cache optimization result"""
-        cache_key = self.key_generator._generate_optimization_cache_key(truck, orders)
-        self.redis_client.set(cache_key, json.dumps(result))
+        try:
+            cache_key = self.key_generator._generate_optimization_cache_key(truck, orders)
+            self.redis_client.set(cache_key, json.dumps(result))
+        except Exception:
+            # Graceful failure - don't fail if cache is unavailable
+            pass
     
     def invalidate_cache(self, truck: Truck, orders: list[Order]) -> None:
         """Invalidate cached result for specific truck/orders"""
-        cache_key = self.key_generator._generate_optimization_cache_key(truck, orders)
-        self.redis_client.delete(cache_key)
+        try:
+            cache_key = self.key_generator._generate_optimization_cache_key(truck, orders)
+            self.redis_client.delete(cache_key)
+        except Exception:
+            # Graceful failure - don't fail if cache is unavailable
+            pass

@@ -4,21 +4,21 @@ from .truck import Truck
 from .order import Order
 
 
-class ErrorResponse(SQLModel):
+class ErrorResponse(SQLModel, table=False):
     """Error response model for API exceptions."""
     
     error: str
     details: Optional[str] = None
 
 
-class OptimizationRequest(SQLModel):
+class OptimizationRequest(SQLModel, table=False):
     """Request model for load optimization API."""
     
     truck: Truck
-    orders: List[Order] = Field(max_length=22, description="List of orders to optimize (max 22 orders)")
+    orders: List[Order] 
+    
 
-
-class OptimizationResponse(SQLModel):
+class OptimizationResponse(SQLModel, table=False):
     """Response model for load optimization API."""
     
     truck_id: str

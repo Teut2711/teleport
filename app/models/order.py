@@ -3,7 +3,7 @@ from datetime import date
 from typing import Optional
 
 
-class OrderBase(SQLModel):
+class OrderBase(SQLModel, table=False):
     """Base order model with common fields."""
     
     id: str = Field(primary_key=True)

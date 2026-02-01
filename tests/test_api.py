@@ -3,6 +3,18 @@ import time
 from fastapi.testclient import TestClient
 from datetime import date, timedelta
 from app.main import app
+from app.cache.redis_client import RedisClient
+from app.cache.cache_service import OptimizationCacheService
+from app.models import OptimizationRequest
+
+
+# Initialize app state for tests
+@pytest.fixture(autouse=True)
+def setup_app_state():
+    redis_client = RedisClient("redis://localhost:6379")
+    app.state.cache_manager = OptimizationCacheService(redis_client)
+    yield
+    # Cleanup if needed
 
 
 client = TestClient(app)
@@ -350,3 +362,36 @@ class TestLoadOptimizerAPI:
         assert data["total_volume_cuft"] == 2100
         assert data["utilization_weight_percent"] == 68.18
         assert data["utilization_volume_percent"] == 70.0
+    
+    def test_request_parsing(self):
+        """Test that OptimizationRequest can parse JSON correctly"""
+        json_data = '{"truck":{"id":"truck-123","max_weight_lbs":44000,"max_volume_cuft":3000},"orders":[{"id":"ord-001","payout_cents":250000,"weight_lbs":18000,"volume_cuft":1200,"origin":"Los Angeles, CA","destination":"Dallas, TX","pickup_date":"2025-12-05","delivery_date":"2025-12-09","is_hazmat":false},{"id":"ord-002","payout_cents":180000,"weight_lbs":12000,"volume_cuft":900,"origin":"Los Angeles, CA","destination":"Dallas, TX","pickup_date":"2025-12-04","delivery_date":"2025-12-10","is_hazmat":false},{"id":"ord-003","payout_cents":320000,"weight_lbs":30000,"volume_cuft":1800,"origin":"Los Angeles, CA","destination":"Dallas, TX","pickup_date":"2025-12-06","delivery_date":"2025-12-08","is_hazmat":true}]}'
+        
+        # Parse the JSON
+        request = OptimizationRequest.model_validate_json(json_data)
+        
+        # Validate the data
+        assert request.truck.id == "truck-123"
+        assert request.truck.max_weight_lbs == 44000
+        assert request.truck.max_volume_cuft == 3000
+        assert len(request.orders) == 3
+        
+        # Check first order
+        order1 = request.orders[0]
+        assert order1.id == "ord-001"
+        assert order1.payout_cents == 250000
+        assert order1.weight_lbs == 18000
+        assert order1.volume_cuft == 1200
+        assert order1.origin == "Los Angeles, CA"
+        assert order1.destination == "Dallas, TX"
+        assert not order1.is_hazmat
+        
+        # Check third order (hazmat)
+        order3 = request.orders[2]
+        assert order3.id == "ord-003"
+        assert order3.payout_cents == 320000
+        assert order3.weight_lbs == 30000
+        assert order3.volume_cuft == 1800
+        assert order3.is_hazmat
+        
+        print(f"✅ Successfully parsed request with {len(request.orders)} orders")

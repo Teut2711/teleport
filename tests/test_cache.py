@@ -70,10 +70,10 @@ class TestOptimizationCache:
         assert cached_result == test_result
     
     def test_cache_key_generation(self, cache, sample_truck, sample_orders):
-        key1 = cache._generate_optimization_cache_key(sample_truck, sample_orders)
+        key1 = cache.key_generator._generate_optimization_cache_key(sample_truck, sample_orders)
         
         orders_reversed = list(reversed(sample_orders))
-        key2 = cache._generate_optimization_cache_key(sample_truck, orders_reversed)
+        key2 = cache.key_generator._generate_optimization_cache_key(sample_truck, orders_reversed)
         
         assert key1 == key2
     
