@@ -1,0 +1,9 @@
+fastapi[standard-no-fastapi-cloud-cli]
+pydantic
+pydantic-settings
+python-dateutil
+redis
+pytest
+pytest-asyncio
+httpx
+pytest-timeout

@@ -1,0 +1,42 @@
+services:
+  smartload-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - REDIS_URL=redis://redis:6379
+      - MAX_ORDERS_PER_REQUEST=22
+      - CACHE_TTL_SECONDS=3600
+      - DEBUG=false
+
+      - TRUCK_DEFAULT_MAX_WEIGHT_LBS=44000
+      - TRUCK_DEFAULT_MAX_VOLUME_CUFT=3000
+      - TRUCK_MAX_ORDERS_PER_TRUCK=22
+      - TRUCK_REQUIRE_SAME_ROUTE=true
+      - TRUCK_ALLOW_MULTIPLE_HAZMAT=false
+      - TRUCK_MAX_HAZMAT_PER_TRUCK=1
+      - TRUCK_OPTIMIZATION_TIMEOUT_SECONDS=2
+      - TRUCK_ENABLE_CACHING=true
+      - TRUCK_CACHE_TTL_SECONDS=3600
+      - TRUCK_DEFAULT_STRATEGY=dp_bitmask
+      - TRUCK_REVENUE_WEIGHT=1.0
+      - TRUCK_WEIGHT_UTILIZATION_WEIGHT=0.0
+      - TRUCK_VOLUME_UTILIZATION_WEIGHT=0.0
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
