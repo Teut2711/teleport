@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.strategies.factory import StrategyFactory
 from app.cache.cache_service import OptimizationCacheService
+from app.cache.redis_client import RedisClient
 from app.models import Truck, Order
 
 
@@ -125,7 +126,8 @@ class TestIntegration:
         orders = [Order(**order) for order in complex_scenario_data["orders"]]
         
         strategy = StrategyFactory.create_strategy("dp_bitmask")
-        cache = OptimizationCacheService(redis_url="redis://localhost:6379")
+        redis_client = RedisClient("redis://localhost:6379")
+        cache = OptimizationCacheService(redis_client)
         
         selected_ids, payout, weight, volume = strategy.optimize(truck, orders)
         
