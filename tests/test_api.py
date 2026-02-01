@@ -290,3 +290,63 @@ class TestLoadOptimizerAPI:
         
         response = client.post("/api/v1/load-optimizer/optimize", json=request)
         assert response.status_code == 422
+    
+    def test_specific_user_payload(self):
+        """Test with the specific payload provided by the user"""
+        request = {
+            "truck": {
+                "id": "truck-123",
+                "max_weight_lbs": 44000,
+                "max_volume_cuft": 3000
+            },
+            "orders": [
+                {
+                    "id": "ord-001",
+                    "payout_cents": 250000,
+                    "weight_lbs": 18000,
+                    "volume_cuft": 1200,
+                    "origin": "Los Angeles, CA",
+                    "destination": "Dallas, TX",
+                    "pickup_date": "2025-12-05",
+                    "delivery_date": "2025-12-09",
+                    "is_hazmat": False
+                },
+                {
+                    "id": "ord-002",
+                    "payout_cents": 180000,
+                    "weight_lbs": 12000,
+                    "volume_cuft": 900,
+                    "origin": "Los Angeles, CA",
+                    "destination": "Dallas, TX",
+                    "pickup_date": "2025-12-04",
+                    "delivery_date": "2025-12-10",
+                    "is_hazmat": False
+                },
+                {
+                    "id": "ord-003",
+                    "payout_cents": 320000,
+                    "weight_lbs": 30000,
+                    "volume_cuft": 1800,
+                    "origin": "Los Angeles, CA",
+                    "destination": "Dallas, TX",
+                    "pickup_date": "2025-12-06",
+                    "delivery_date": "2025-12-08",
+                    "is_hazmat": True
+                }
+            ]
+        }
+        
+        response = client.post("/api/v1/load-optimizer/optimize", json=request)
+        assert response.status_code == 200
+        
+        data = response.json()
+        print(f"Response: {data}")
+        
+        # Assert the exact expected response
+        assert data["truck_id"] == "truck-123"
+        assert data["selected_order_ids"] == ["ord-001", "ord-002"]
+        assert data["total_payout_cents"] == 430000
+        assert data["total_weight_lbs"] == 30000
+        assert data["total_volume_cuft"] == 2100
+        assert data["utilization_weight_percent"] == 68.18
+        assert data["utilization_volume_percent"] == 70.0

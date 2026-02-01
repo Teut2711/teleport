@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, Depends
 from app.models import OptimizationRequest, OptimizationResponse
 from app.cache.cache_service import OptimizationCacheService
-from app.optimizer import LoadOptimizer
+from app.strategies.factory import StrategyFactory
 from app.dependencies import get_cache_manager
+from app.config import truck_settings
 
 router = APIRouter(prefix="/load-optimizer", tags=["load-optimizer"])
 
@@ -31,8 +32,8 @@ async def optimize_load(request: OptimizationRequest, cache_manager: Optimizatio
                 utilization_volume_percent=0.0
             )
         
-        optimizer = LoadOptimizer()
-        result = optimizer.optimize(request.truck, request.orders)
+        strategy = StrategyFactory.create_strategy(truck_settings.default_strategy)
+        result = strategy.optimize(request.truck, request.orders)
         
         cache_manager.cache_optimization_result(request.truck, request.orders, result.dict())
         

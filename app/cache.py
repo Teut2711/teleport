@@ -1,9 +1,10 @@
 import redis
 import json
 import hashlib
-from typing import Optional
+from typing import Optional, list
 from app.models import Truck, Order
 from app.config import settings
+from app.logger import get_logger
 
 
 class OptimizationCache:
@@ -12,6 +13,7 @@ class OptimizationCache:
             redis_url or settings.redis_url, 
             decode_responses=True
         )
+        self.logger = get_logger(__name__)
         
     def _generate_optimization_cache_key(self, truck: Truck, orders: list[Order]) -> str:
         truck_data = {
@@ -51,5 +53,6 @@ class OptimizationCache:
         try:
             cache_key = self._generate_optimization_cache_key(truck, orders)
             self.redis_client.setex(cache_key, ttl or settings.cache_ttl_seconds, json.dumps(result))
-        except Exception:
+        except Exception as e:
+            self.logger.error(f"Cache error: {e}")
             pass
