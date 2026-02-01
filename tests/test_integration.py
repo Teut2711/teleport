@@ -7,7 +7,7 @@ from app.main import app
 from app.strategies.factory import StrategyFactory
 from app.cache.cache_service import OptimizationCacheService
 from app.cache.redis_client import RedisClient
-from app.models import Truck, Order
+from app.models import Truck, OrderCreate
 
 
 class TestIntegration:
@@ -123,8 +123,12 @@ class TestIntegration:
     
     def test_optimizer_and_cache_consistency(self, complex_scenario_data):
         truck = Truck(**complex_scenario_data["truck"])
-        orders = [Order(**order) for order in complex_scenario_data["orders"]]
-        
+        orders = []
+        for order_data in complex_scenario_data["orders"]:
+            order_dict = order_data.copy()
+            order_dict["pickup_date"] = date.fromisoformat(order_dict["pickup_date"])
+            order_dict["delivery_date"] = date.fromisoformat(order_dict["delivery_date"])
+            orders.append(OrderCreate(**order_dict))        
         strategy = StrategyFactory.create_strategy("dp_bitmask")
         redis_client = RedisClient("redis://localhost:6379")
         cache = OptimizationCacheService(redis_client)
