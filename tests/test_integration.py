@@ -4,8 +4,8 @@ import asyncio
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
 from app.main import app
-from app.optimizer import LoadOptimizer
-from app.cache import OptimizationCache
+from app.strategies.factory import StrategyFactory
+from app.cache.cache_service import OptimizationCacheService
 from app.models import Truck, Order
 
 
@@ -124,10 +124,10 @@ class TestIntegration:
         truck = Truck(**complex_scenario_data["truck"])
         orders = [Order(**order) for order in complex_scenario_data["orders"]]
         
-        optimizer = LoadOptimizer(truck, orders)
-        cache = OptimizationCache("redis://localhost:6379")
+        strategy = StrategyFactory.create_strategy("dp_bitmask")
+        cache = OptimizationCacheService(redis_url="redis://localhost:6379")
         
-        selected_ids, payout, weight, volume = optimizer.optimize()
+        selected_ids, payout, weight, volume = strategy.optimize(truck, orders)
         
         result = {
             "truck_id": truck.id,

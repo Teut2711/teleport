@@ -1,7 +1,7 @@
 import pytest
 import time
 from datetime import date, timedelta
-from app.cache import OptimizationCache
+from app.cache.cache_service import OptimizationCacheService
 from app.models import Truck, Order
 
 
@@ -9,7 +9,7 @@ class TestOptimizationCache:
     
     @pytest.fixture
     def cache(self):
-        return OptimizationCache("redis://localhost:6379")
+        return OptimizationCacheService(redis_url="redis://localhost:6379")
     
     @pytest.fixture
     def sample_truck(self):
@@ -113,7 +113,7 @@ class TestOptimizationCache:
         assert result == test_result
     
     def test_cache_graceful_failure(self):
-        invalid_cache = OptimizationCache("redis://invalid-host:6379")
+        invalid_cache = OptimizationCacheService(redis_url="redis://invalid-host:6379")
         
         truck = Truck(id="truck-123", max_weight_lbs=44000, max_volume_cuft=3000)
         orders = []
