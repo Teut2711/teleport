@@ -1,12 +1,10 @@
 import pytest
 import time
 from fastapi.testclient import TestClient
-from datetime import date, timedelta
 from app.main import app
+from app.models import OptimizationRequest
 from app.cache.redis_client import RedisClient
 from app.cache.cache_service import OptimizationCacheService
-from app.models import OptimizationRequest
-
 
 # Initialize app state for tests
 @pytest.fixture(autouse=True)
@@ -14,9 +12,8 @@ def setup_app_state():
     """Setup app state and clear cache before each test."""
     redis_client = RedisClient("redis://localhost:6379")
     app.state.cache_manager = OptimizationCacheService(redis_client)
-    # Clear any existing cache before test
-    redis = RedisClient("redis://localhost:6379").get_client()
-    redis.delete(*redis.keys("optimization:*"))
+    app.state.cache_manager.clear_cache()
+
     yield
 
 

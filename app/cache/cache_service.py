@@ -85,3 +85,11 @@ class OptimizationCacheService:
         except Exception:
             # Graceful failure - don't fail if cache is unavailable
             pass
+
+    def clear_cache(self) -> None:
+        """Clear all cache entries"""
+        try:
+            self.redis_client.flushdb()
+        except Exception:
+            # Graceful failure - don't fail if cache is unavailable
+            pass
