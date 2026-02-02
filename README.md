@@ -90,43 +90,8 @@ curl -X POST http://localhost:8080/api/v1/load-optimizer/optimize \
 
 ## Caching Architecture
 
-The service implements intelligent Redis-based caching to optimize performance:
+The service implements intelligent Redis-based caching to optimize performance.
 
-### Cache Key Generation
-- **Deterministic Keys**: Cache keys are generated based on truck specifications and order characteristics
-- **Order-Independent**: Key generation is insensitive to order sequence
-- **Constraint-Aware**: Includes all relevant constraints (weight, volume, hazmat, routes)
-
-### Cache Behavior
-- **Cache Miss**: First request computes optimization and stores result
-- **Cache Hit**: Subsequent identical requests return cached result in < 50ms
-- **Cache Isolation**: Different truck/order combinations create separate cache entries
-- **Automatic Invalidation**: Cache entries can be cleared manually or through TTL policies
-
-### Performance Benefits
-- **10-100x Speedup**: Cached responses are significantly faster
-- **Reduced CPU Usage**: Avoids recomputation for repeated requests
-- **Scalability**: Handles higher request throughput with caching
-
-## Caching Architecture
-
-The service implements intelligent Redis-based caching to optimize performance:
-
-### Cache Key Generation
-- **Deterministic Keys**: Cache keys are generated based on truck specifications and order characteristics
-- **Order-Independent**: Key generation is insensitive to order sequence
-- **Constraint-Aware**: Includes all relevant constraints (weight, volume, hazmat, routes)
-
-### Cache Behavior
-- **Cache Miss**: First request computes optimization and stores result
-- **Cache Hit**: Subsequent identical requests return cached result in < 50ms
-- **Cache Isolation**: Different truck/order combinations create separate cache entries
-- **Automatic Invalidation**: Cache entries can be cleared manually or through TTL policies
-
-### Performance Benefits
-- **10-100x Speedup**: Cached responses are significantly faster
-- **Reduced CPU Usage**: Avoids recomputation for repeated requests
-- **Scalability**: Handles higher request throughput with caching
 
 ## Algorithm
 
@@ -142,7 +107,7 @@ Space Complexity: O(2^n)
 
 ## Constraints
 
-- **Maximum 22 orders per request** (enforced via API validation)
+- **Maximum 22 orders per request** (not enforced)
 - All monetary values handled in cents (integers)
 - Orders must share same origin-destination route
 - Only one hazmat order allowed per truck
@@ -157,11 +122,5 @@ Space Complexity: O(2^n)
 - **Docker**: Containerization with Docker Compose
 - **pytest**: Comprehensive testing framework
 
-## Performance
 
-- **Optimization Algorithm**: Optimized for n ≤ 22 orders (2^22 = 4M states)
-- **Response Time**: < 800ms for worst case without cache, < 50ms with cache hit
-- **Memory Efficiency**: Memory efficient DP table with pruning
-- **Caching Performance**: Redis caching provides 10-100x speedup for repeated requests
-- **Concurrent Support**: Handles multiple simultaneous requests with cache isolation
 
