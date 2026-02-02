@@ -1,4 +1,4 @@
-from pydantic import Field, BaseModel, field_validator
+from pydantic import Field, BaseModel
 from typing import List, Optional
 from .truck import Truck
 from .order import Order
@@ -16,14 +16,6 @@ class OptimizationRequest(BaseModel):
 
     truck: Truck
     orders: List[Order]
-
-    @field_validator('orders')
-    def validate_max_orders(cls, orders):
-        """Validate that the number of orders does not exceed the maximum limit."""
-        max_orders = 22
-        if len(orders) > max_orders:
-            raise ValueError(f'Maximum {max_orders} orders allowed per request, got {len(orders)}')
-        return orders
 
 
 class OptimizationResponse(BaseModel):
