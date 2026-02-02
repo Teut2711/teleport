@@ -19,9 +19,15 @@ git clone <your-repo>
 cd <folder>
 docker compose up --build
 # → Service will be available at http://localhost:8080
+# → API Documentation: http://localhost:8080/docs
 ```
 
 ## API Endpoints
+
+### Interactive API Documentation
+FastAPI provides automatic interactive API documentation:
+- **Swagger UI**: http://localhost:8080/docs
+- **ReDoc**: http://localhost:8080/redoc
 
 ### Health Check
 ```bash
