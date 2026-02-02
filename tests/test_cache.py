@@ -2,7 +2,9 @@ import pytest
 import time
 from fastapi.testclient import TestClient
 from app.main import app
+from app.cache.redis_client import RedisClient
 from tests.test_api import TestLoadOptimizerAPI
+
 
 client = TestClient(app)
 
@@ -12,23 +14,23 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
     
     def _run_test_with_caching_measurement(self, test_method, *args, **kwargs):
         """Helper to run test twice and measure performance improvement."""
-        # Clear any existing cache before starting
-        
-        app.state.cache_manager.clear_all("optimization:*")
+        # Clear cache before starting
+        redis = RedisClient("redis://localhost:6379").get_client()
+        redis.delete(*redis.keys("optimization:*"))
         
         print(f"\n{'='*60}")
-        print(f"Testing: {test_method.__name__}")
+        print(f"Cache Testing: {test_method.__name__}")
         print('='*60)
         
         # First call - should be cache miss
         start_time_1 = time.time()
-        result_1 = test_method(*args, **kwargs)
+        response_1 = test_method(*args, **kwargs)
         end_time_1 = time.time()
         time_1 = (end_time_1 - start_time_1) * 1000  # Convert to ms
         
         # Second call - should be cache hit (much faster)
         start_time_2 = time.time()
-        result_2 = test_method(*args, **kwargs)
+        response_2 = test_method(*args, **kwargs)
         end_time_2 = time.time()
         time_2 = (end_time_2 - start_time_2) * 1000  # Convert to ms
         
@@ -43,161 +45,62 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
         # Assert that caching provides performance benefit
         assert time_2 < time_1, f"Caching not effective: {time_2:.2f}ms >= {time_1:.2f}ms"
         
-        # Also ensure results are identical (cache returned correct data)
-        # Note: We can't directly compare results since tests don't return them
-        # But we can verify the API returned successfully both times
-        
-        return result_1, result_2
+        return response_1, response_2
     
-    # Override each test method to add caching measurement
+    # Override test methods to add caching measurement
     
-    def test_basic_optimal_selection(self, base_truck):
+    def test_basic_optimal_selection(self, standard_truck):
         """Test caching performance for basic optimal selection."""
-        # Call parent test method twice with timing
-        return self._run_test_with_caching_measurement(
-            super().test_basic_optimal_selection,
-            base_truck
-        )
+        # Get the original test method from parent
+        original_test = super().test_basic_optimal_selection
+        return self._run_test_with_caching_measurement(original_test, standard_truck)
     
-    def test_hazmat_isolation(self, base_truck):
+    def test_small_truck_capacity(self, small_truck):
+        """Test caching performance for small truck capacity."""
+        original_test = super().test_small_truck_capacity
+        return self._run_test_with_caching_measurement(original_test, small_truck)
+    
+    def test_large_truck_capacity(self, large_truck):
+        """Test caching performance for large truck capacity."""
+        original_test = super().test_large_truck_capacity
+        return self._run_test_with_caching_measurement(original_test, large_truck)
+    
+    def test_volume_limited_truck(self, volume_limited_truck):
+        """Test caching performance for volume limited truck."""
+        original_test = super().test_volume_limited_truck
+        return self._run_test_with_caching_measurement(original_test, volume_limited_truck)
+    
+    def test_weight_limited_truck(self, weight_limited_truck):
+        """Test caching performance for weight limited truck."""
+        original_test = super().test_weight_limited_truck
+        return self._run_test_with_caching_measurement(original_test, weight_limited_truck)
+    
+    def test_hazmat_small_truck(self, small_truck):
         """Test caching performance for hazmat isolation."""
-        return self._run_test_with_caching_measurement(
-            super().test_hazmat_isolation,
-            base_truck
-        )
+        original_test = super().test_hazmat_small_truck
+        return self._run_test_with_caching_measurement(original_test, small_truck)
     
-    def test_time_window_conflict(self, base_truck):
+    def test_time_windows_large_truck(self, large_truck):
         """Test caching performance for time window conflicts."""
-        return self._run_test_with_caching_measurement(
-            super().test_time_window_conflict,
-            base_truck
-        )
+        original_test = super().test_time_windows_large_truck
+        return self._run_test_with_caching_measurement(original_test, large_truck)
     
-    def test_route_incompatibility(self, base_truck):
-        """Test caching performance for route incompatibility."""
-        return self._run_test_with_caching_measurement(
-            super().test_route_incompatibility,
-            base_truck
-        )
+    def test_performance_volume_limited(self, volume_limited_truck):
+        """Test caching performance for volume limited performance."""
+        original_test = super().test_performance_volume_limited
+        return self._run_test_with_caching_measurement(original_test, volume_limited_truck)
     
-    def test_weight_capacity_constraint(self, base_truck):
-        """Test caching performance for weight capacity constraints."""
-        return self._run_test_with_caching_measurement(
-            super().test_weight_capacity_constraint,
-            base_truck
-        )
+    def test_performance_large_truck_22_orders(self, large_truck):
+        """Test caching performance with 22 orders."""
+        original_test = super().test_performance_large_truck_22_orders
+        return self._run_test_with_caching_measurement(original_test, large_truck)
     
-    def test_volume_capacity_constraint(self, base_truck):
-        """Test caching performance for volume capacity constraints."""
-        return self._run_test_with_caching_measurement(
-            super().test_volume_capacity_constraint,
-            base_truck
-        )
+    # Add specific cache tests that don't override parent tests
     
-    def test_empty_orders_list(self, base_truck):
-        """Test caching performance for empty orders list."""
-        return self._run_test_with_caching_measurement(
-            super().test_empty_orders_list,
-            base_truck
-        )
-    
-    def test_single_order_perfect_fit(self, base_truck):
-        """Test caching performance for single order perfect fit."""
-        return self._run_test_with_caching_measurement(
-            super().test_single_order_perfect_fit,
-            base_truck
-        )
-    
-    def test_all_orders_exceed_capacity(self, base_truck):
-        """Test caching performance when all orders exceed capacity."""
-        return self._run_test_with_caching_measurement(
-            super().test_all_orders_exceed_capacity,
-            base_truck
-        )
-    
-    def test_mixed_hazmat_compatibility(self, base_truck):
-        """Test caching performance for mixed hazmat compatibility."""
-        return self._run_test_with_caching_measurement(
-            super().test_mixed_hazmat_compatibility,
-            base_truck
-        )
-    
-    def test_complex_time_windows(self, base_truck):
-        """Test caching performance for complex time windows."""
-        return self._run_test_with_caching_measurement(
-            super().test_complex_time_windows,
-            base_truck
-        )
-    
-    def test_density_tradeoff(self, base_truck):
-        """Test caching performance for density tradeoff."""
-        return self._run_test_with_caching_measurement(
-            super().test_density_tradeoff,
-            base_truck
-        )
-    
-    def test_performance_20_orders(self, base_truck):
-        """Test caching performance with 20 orders."""
-        return self._run_test_with_caching_measurement(
-            super().test_performance_20_orders,
-            base_truck
-        )
-    
-    def test_maximum_22_orders_performance(self, base_truck):
-        """Test caching performance with maximum 22 orders."""
-        return self._run_test_with_caching_measurement(
-            super().test_maximum_22_orders_performance,
-            base_truck
-        )
-    
-    def test_all_compatible_optimal(self, base_truck):
-        """Test caching performance when all orders are compatible."""
-        return self._run_test_with_caching_measurement(
-            super().test_all_compatible_optimal,
-            base_truck
-        )
-    
-    def test_high_value_low_weight(self, base_truck):
-        """Test caching performance for high-value, low-weight orders."""
-        return self._run_test_with_caching_measurement(
-            super().test_high_value_low_weight,
-            base_truck
-        )
-    
-    def test_mixed_compatibility_groups(self, base_truck):
-        """Test caching performance for mixed compatibility groups."""
-        return self._run_test_with_caching_measurement(
-            super().test_mixed_compatibility_groups,
-            base_truck
-        )
-    
-    def test_utilization_metrics(self, base_truck):
-        """Test caching performance for utilization metrics."""
-        return self._run_test_with_caching_measurement(
-            super().test_utilization_metrics,
-            base_truck
-        )
-    
-    def test_concurrent_pickup_delivery(self, base_truck):
-        """Test caching performance for concurrent pickup/delivery."""
-        return self._run_test_with_caching_measurement(
-            super().test_concurrent_pickup_delivery,
-            base_truck
-        )
-    
-    def test_boundary_conditions(self, base_truck):
-        """Test caching performance for boundary conditions."""
-        return self._run_test_with_caching_measurement(
-            super().test_boundary_conditions,
-            base_truck
-        )
-    
-    # Test cache-specific scenarios
-    
-    def test_identical_requests_produce_same_result(self, base_truck):
+    def test_identical_requests_produce_same_result(self, standard_truck):
         """Test that identical requests produce identical results (cache hit)."""
         request = {
-            "truck": base_truck,
+            "truck": standard_truck,
             "orders": [
                 {
                     "id": "ord-001",
@@ -213,8 +116,9 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
             ]
         }
         
-        
-        app.state.cache_manager.clear_all("optimization:*")
+        # Clear cache
+        redis = RedisClient("redis://localhost:6379").get_client()
+        redis.delete(*redis.keys("optimization:*"))
         
         # First request
         response1 = client.post("/api/v1/load-optimizer/optimize", json=request)
@@ -244,10 +148,10 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
         print(f"First: {time1:.2f}ms, Second: {time2:.2f}ms")
         assert time2 < time1, f"Cache not working: {time2:.2f}ms >= {time1:.2f}ms"
     
-    def test_different_requests_produce_different_cache_entries(self, base_truck):
+    def test_different_requests_produce_different_cache_entries(self, standard_truck):
         """Test that different requests don't hit cache."""
         request1 = {
-            "truck": base_truck,
+            "truck": standard_truck,
             "orders": [
                 {
                     "id": "ord-001",
@@ -265,7 +169,7 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
         
         # Different order value
         request2 = {
-            "truck": base_truck,
+            "truck": standard_truck,
             "orders": [
                 {
                     "id": "ord-001",
@@ -281,7 +185,9 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
             ]
         }
         
-        app.state.cache_manager.clear_all("optimization:*")
+        # Clear cache
+        redis = RedisClient("redis://localhost:6379").get_client()
+        redis.delete(*redis.keys("optimization:*"))
         
         # First request
         response1 = client.post("/api/v1/load-optimizer/optimize", json=request1)
@@ -289,15 +195,17 @@ class TestLoadOptimizerCachePerformance(TestLoadOptimizerAPI):
         
         # Second different request - should be cache miss
         start = time.time()
-        client.post("/api/v1/load-optimizer/optimize", json=request2)
+        response2 = client.post("/api/v1/load-optimizer/optimize", json=request2)
         end = time.time()
         time_different = (end - start) * 1000
+        assert response2.status_code == 200
         
         # Third identical to second - should be cache hit
         start = time.time()
-        client.post("/api/v1/load-optimizer/optimize", json=request2)
+        response3 = client.post("/api/v1/load-optimizer/optimize", json=request2)
         end = time.time()
         time_same = (end - start) * 1000
+        assert response3.status_code == 200
         
         print(f"\nCache test - Different vs Same requests:")
         print(f"Different request: {time_different:.2f}ms")

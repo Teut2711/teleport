@@ -8,7 +8,9 @@ A FastAPI-based service for optimal truck load planning in logistics platforms. 
 
 - **Dynamic Programming**: Efficient bitmask DP solution for n ≤ 22 orders
 - **Advanced Caching**: Redis-based caching with intelligent cache key generation
+- **Advanced Caching**: Redis-based caching with intelligent cache key generation
 - **Constraint Validation**: Respects weight, volume, hazmat, and route compatibility
+- **Comprehensive Testing**: 20+ test scenarios with performance validation
 - **Comprehensive Testing**: 20+ test scenarios with performance validation
 - **RESTful API**: Clean REST endpoint with proper validation
 - **Docker Support**: Multi-stage Dockerfile for production deployment
@@ -85,6 +87,26 @@ curl -X POST http://localhost:8080/api/v1/load-optimizer/optimize \
   "utilization_volume_percent": 70.0
 }
 ```
+
+## Caching Architecture
+
+The service implements intelligent Redis-based caching to optimize performance:
+
+### Cache Key Generation
+- **Deterministic Keys**: Cache keys are generated based on truck specifications and order characteristics
+- **Order-Independent**: Key generation is insensitive to order sequence
+- **Constraint-Aware**: Includes all relevant constraints (weight, volume, hazmat, routes)
+
+### Cache Behavior
+- **Cache Miss**: First request computes optimization and stores result
+- **Cache Hit**: Subsequent identical requests return cached result in < 50ms
+- **Cache Isolation**: Different truck/order combinations create separate cache entries
+- **Automatic Invalidation**: Cache entries can be cleared manually or through TTL policies
+
+### Performance Benefits
+- **10-100x Speedup**: Cached responses are significantly faster
+- **Reduced CPU Usage**: Avoids recomputation for repeated requests
+- **Scalability**: Handles higher request throughput with caching
 
 ## Caching Architecture
 
