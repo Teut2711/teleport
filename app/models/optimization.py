@@ -1,29 +1,24 @@
-from sqlmodel import SQLModel, Field
-
+from pydantic import Field, BaseModel
 from typing import List, Optional
-
 from .truck import Truck
+from .order import Order
 
-from .order import OrderBase
 
-
-class ErrorResponse(SQLModel):
+class ErrorResponse(BaseModel):
     """Error response model for API exceptions."""
 
     error: str
-
     details: Optional[str] = None
 
 
-class OptimizationRequest(SQLModel):
+class OptimizationRequest(BaseModel):
     """Request model for load optimization API."""
 
     truck: Truck
+    orders: List[Order]
 
-    orders: List[OrderBase]
 
-
-class OptimizationResponse(SQLModel):
+class OptimizationResponse(BaseModel):
     """Response model for load optimization API."""
 
     truck_id: str
@@ -41,14 +36,14 @@ class OptimizationResponse(SQLModel):
     utilization_volume_percent: float
 
 
-class OptimizationResult(SQLModel, table=True):
-    """Database model for storing optimization results."""
+class OptimizationResult(BaseModel):
+    """Model for storing optimization results in cache."""
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: Optional[str] = Field(default=None)
 
     truck_id: str
 
-    selected_order_ids: str  # JSON string of selected order IDs
+    selected_order_ids: List[str]
 
     total_payout_cents: int
 
@@ -61,5 +56,3 @@ class OptimizationResult(SQLModel, table=True):
     utilization_volume_percent: float
 
     created_at: Optional[str] = Field(default=None)
-
-    __tablename__ = "optimization_results"

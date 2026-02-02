@@ -3,7 +3,7 @@ import time
 from datetime import date, timedelta
 from app.cache.cache_service import OptimizationCacheService
 from app.cache.redis_client import RedisClient
-from app.models import Truck, OrderBase
+from app.models import Truck, Order
 
 
 class TestOptimizationCache:
@@ -20,7 +20,7 @@ class TestOptimizationCache:
     def sample_orders(self):
         base_date = date(2025, 12, 1)
         return [
-            OrderBase(
+            Order(
                 id="ord-001",
                 payout_cents=250000,
                 weight_lbs=18000,
@@ -31,7 +31,7 @@ class TestOptimizationCache:
                 delivery_date=base_date + timedelta(days=4),
                 is_hazmat=False,
             ),
-            OrderBase(
+            Order(
                 id="ord-002",
                 payout_cents=180000,
                 weight_lbs=12000,

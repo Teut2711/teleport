@@ -1,12 +1,12 @@
-from sqlmodel import SQLModel, Field
-from datetime import date
+from pydantic import Field, BaseModel
 from typing import Optional
+from datetime import date
 
 
-class OrderBase(SQLModel, table=False):
-    """Base order model with common fields."""
+class Order(BaseModel):
+    """Order model for API requests and cache storage."""
 
-    id: str = Field(primary_key=True)
+    id: str = Field(description="Order identifier")
     payout_cents: int = Field(ge=0, description="Payout in cents")
     weight_lbs: int = Field(gt=0, description="Weight in pounds")
     volume_cuft: int = Field(gt=0, description="Volume in cubic feet")
@@ -19,25 +19,17 @@ class OrderBase(SQLModel, table=False):
     )
 
 
-class Order(OrderBase, table=True):
-    """Order model for database storage."""
-
-    __tablename__ = "orders"
-
-
-class OrderCreate(OrderBase):
+class OrderCreate(Order):
     """Schema for creating a new order."""
-
     pass
 
 
-class OrderRead(OrderBase):
+class OrderRead(Order):
     """Schema for reading order data."""
-
     pass
 
 
-class OrderUpdate(SQLModel):
+class OrderUpdate(BaseModel):
     """Schema for updating order data."""
 
     payout_cents: Optional[int] = Field(default=None, ge=0)
