@@ -11,9 +11,9 @@ __all__ = [
     "Truck",
     "Order",
     "OrderBase",
-    "OrderCreate", 
+    "OrderCreate",
     "OrderRead",
     "OptimizationRequest",
     "OptimizationResponse",
-    "ErrorResponse"
+    "ErrorResponse",
 ]

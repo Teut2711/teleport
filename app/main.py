@@ -11,7 +11,7 @@ from app.exceptions.optimization import OptimizationException
 from app.exceptions.handlers import (
     validation_exception_handler,
     optimization_exception_handler,
-    validation_error_handler
+    validation_error_handler,
 )
 
 
@@ -29,7 +29,7 @@ app = FastAPI(
     title=settings.app_title,
     description=settings.app_description,
     version=settings.app_version,
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 app.add_exception_handler(ValidationException, validation_exception_handler)

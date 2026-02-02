@@ -4,11 +4,12 @@ from app.strategies.base import OptimizationStrategy
 
 
 class DPBitmaskStrategy(OptimizationStrategy):
-
     def get_strategy_name(self) -> str:
         return "Dynamic Programming with Bitmask"
-    
-    def optimize(self, truck: Truck, orders: List[Order]) -> Tuple[List[str], int, int, int]:
+
+    def optimize(
+        self, truck: Truck, orders: List[Order]
+    ) -> Tuple[List[str], int, int, int]:
         orders = self.prefilter_orders(truck, orders)
         n = len(orders)
 
@@ -30,7 +31,7 @@ class DPBitmaskStrategy(OptimizationStrategy):
 
         for mask in range(1, size):
             lsb = mask & -mask
-            i = (lsb.bit_length() - 1)
+            i = lsb.bit_length() - 1
             prev = mask ^ lsb
 
             if not valid[prev]:
@@ -55,11 +56,7 @@ class DPBitmaskStrategy(OptimizationStrategy):
                 best_payout = total_payout[mask]
                 best_mask = mask
 
-        selected = [
-            orders[i].id
-            for i in range(n)
-            if best_mask & (1 << i)
-        ]
+        selected = [orders[i].id for i in range(n) if best_mask & (1 << i)]
 
         weight = total_weight[best_mask]
         volume = total_volume[best_mask]

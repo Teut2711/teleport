@@ -6,7 +6,7 @@ from app.config import settings
 @pytest.fixture(scope="session")
 def redis_client():
     client = redis.from_url(settings.redis_url, decode_responses=True)
-    
+
     try:
         client.ping()
         yield client
@@ -20,8 +20,6 @@ def redis_client():
         except Exception:
             pass
         client.close()
-
-
 
 
 @pytest.fixture(autouse=True)

@@ -7,42 +7,24 @@ from .truck import Truck
 from .order import OrderBase
 
 
-
-
-
 class ErrorResponse(SQLModel):
-
     """Error response model for API exceptions."""
-
-    
 
     error: str
 
     details: Optional[str] = None
 
 
-
-
-
 class OptimizationRequest(SQLModel):
-
     """Request model for load optimization API."""
-
-    
 
     truck: Truck
 
-    orders: List[OrderBase] 
-
-    
-
+    orders: List[OrderBase]
 
 
 class OptimizationResponse(SQLModel):
-
     """Response model for load optimization API."""
-
-    
 
     truck_id: str
 
@@ -59,14 +41,8 @@ class OptimizationResponse(SQLModel):
     utilization_volume_percent: float
 
 
-
-
-
 class OptimizationResult(SQLModel, table=True):
-
     """Database model for storing optimization results."""
-
-    
 
     id: Optional[int] = Field(default=None, primary_key=True)
 
@@ -86,7 +62,4 @@ class OptimizationResult(SQLModel, table=True):
 
     created_at: Optional[str] = Field(default=None)
 
-    
-
     __tablename__ = "optimization_results"
-
