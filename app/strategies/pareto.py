@@ -3,7 +3,7 @@ from app.strategies.base import OptimizationStrategy
 from app.models import Truck, Order
 
 
-class DPParetoBitmaskStrategy(OptimizationStrategy):
+class ParetoOptimalStrategy(OptimizationStrategy):
     """Dynamic Programming with Bitmask and Pareto-optimal frontier"""
     
     def get_strategy_name(self) -> str:
