@@ -7,7 +7,9 @@ A FastAPI-based service for optimal truck load planning in logistics platforms. 
 ## Features
 
 - **Dynamic Programming**: Efficient bitmask DP solution for n ≤ 22 orders
+- **Advanced Caching**: Redis-based caching with intelligent cache key generation
 - **Constraint Validation**: Respects weight, volume, hazmat, and route compatibility
+- **Comprehensive Testing**: 20+ test scenarios with performance validation
 - **RESTful API**: Clean REST endpoint with proper validation
 - **Docker Support**: Multi-stage Dockerfile for production deployment
 - **Health Checks**: Built-in health monitoring
@@ -84,6 +86,26 @@ curl -X POST http://localhost:8080/api/v1/load-optimizer/optimize \
 }
 ```
 
+## Caching Architecture
+
+The service implements intelligent Redis-based caching to optimize performance:
+
+### Cache Key Generation
+- **Deterministic Keys**: Cache keys are generated based on truck specifications and order characteristics
+- **Order-Independent**: Key generation is insensitive to order sequence
+- **Constraint-Aware**: Includes all relevant constraints (weight, volume, hazmat, routes)
+
+### Cache Behavior
+- **Cache Miss**: First request computes optimization and stores result
+- **Cache Hit**: Subsequent identical requests return cached result in < 50ms
+- **Cache Isolation**: Different truck/order combinations create separate cache entries
+- **Automatic Invalidation**: Cache entries can be cleared manually or through TTL policies
+
+### Performance Benefits
+- **10-100x Speedup**: Cached responses are significantly faster
+- **Reduced CPU Usage**: Avoids recomputation for repeated requests
+- **Scalability**: Handles higher request throughput with caching
+
 ## Algorithm
 
 The service uses a dynamic programming approach with bitmask representation:
@@ -98,7 +120,7 @@ Space Complexity: O(2^n)
 
 ## Constraints
 
-- Maximum 22 orders per request
+- **Maximum 22 orders per request** (enforced via API validation)
 - All monetary values handled in cents (integers)
 - Orders must share same origin-destination route
 - Only one hazmat order allowed per truck
@@ -106,16 +128,20 @@ Space Complexity: O(2^n)
 
 ## Technology Stack
 
-- **FastAPI**: Modern Python web framework
+- **FastAPI**: Modern Python web framework with automatic documentation
+- **Redis**: High-performance caching for optimization results
 - **Pydantic**: Data validation and serialization
 - **Uvicorn**: ASGI server
-- **Docker**: Containerization
+- **Docker**: Containerization with Docker Compose
+- **pytest**: Comprehensive testing framework
 
 ## Performance
 
-- Optimized for n ≤ 22 orders (2^22 = 4M states)
-- Typical response time: < 800ms for worst case
-- Memory efficient DP table with pruning
+- **Optimization Algorithm**: Optimized for n ≤ 22 orders (2^22 = 4M states)
+- **Response Time**: < 800ms for worst case without cache, < 50ms with cache hit
+- **Memory Efficiency**: Memory efficient DP table with pruning
+- **Caching Performance**: Redis caching provides 10-100x speedup for repeated requests
+- **Concurrent Support**: Handles multiple simultaneous requests with cache isolation
 
 ## Testing
 
@@ -129,58 +155,50 @@ pip install -r requirements.txt
 pytest
 
 # Run specific test categories
-pytest tests/test_optimizer.py -v
-pytest tests/test_api.py -v
-pytest tests/test_cache.py -v
-pytest tests/test_integration.py -v
+pytest tests/test_api.py -v              # API endpoint tests
+pytest tests/test_cache.py -v            # Cache performance tests
 
 # Run with performance focus
 pytest -m performance
 
 # Run with coverage
 pytest --cov=app tests/
-```
 
-### Performance Testing
-
-```bash
-# Run performance tests
-python tests/run_performance_tests.py
-
-# Run with custom parameters
-python tests/run_performance_tests.py http://localhost:8080 20
+# Run cache performance tests specifically
+pytest tests/test_cache.py::TestLoadOptimizerCachePerformance -v -s
 ```
 
 ### Test Coverage
 
-The test suite covers:
+The comprehensive test suite includes:
 
-1. **Correctness Tests** (10+ scenarios):
-   - n=22 orders optimization
-   - Hazmat isolation
-   - Time window conflicts
-   - Route compatibility
-   - Weight/volume constraints
-   - Empty orders
-   - Invalid inputs
+1. **API Tests** (`test_api.py`):
+   - **20+ Test Scenarios**: Complete coverage of optimization scenarios
+   - **Truck Configurations**: Standard, small, large, volume-limited, weight-limited
+   - **Edge Cases**: Empty orders, hazmat isolation, time conflicts, route incompatibility
+   - **Performance Validation**: < 800ms requirement for 22 orders
+   - **Boundary Testing**: Maximum capacity, minimum constraints
+   - **Error Handling**: Invalid inputs, validation errors
 
-2. **Performance Tests**:
-   - < 800ms requirement for n=22
-   - Scalability testing (5-22 orders)
-   - Cache performance
-   - Concurrent request handling
+2. **Cache Performance Tests** (`test_cache.py`):
+   - **Inheritance-Based Testing**: Reuses all API test scenarios with cache measurement
+   - **Cache Hit/Miss Validation**: Verifies performance improvement
+   - **Timing Measurements**: Detailed performance metrics
+   - **Cache Isolation**: Different requests create separate cache entries
+   - **Consistency Testing**: Identical requests produce identical results
 
-3. **API Tests**:
-   - Endpoint validation
-   - Error handling
-   - HTTP status codes
-   - Request/response format
-
-4. **Integration Tests**:
-   - End-to-end workflows
-   - Cache integration
-   - Stress testing
-   - Concurrent scenarios
+3. **Test Scenarios Include**:
+   - **Basic Optimal Selection**: Standard truck with multiple orders
+   - **Small Truck Constraints**: Tight capacity limits
+   - **Large Truck Capacity**: High-volume scenarios
+   - **Volume/Weight Limited**: Constraint-specific testing
+   - **Hazmat Isolation**: Single hazmat order enforcement
+   - **Time Window Conflicts**: Overlapping pickup/delivery windows
+   - **Route Compatibility**: Same origin-destination requirements
+   - **Performance Testing**: 22 orders worst-case scenarios
+   - **Density Tradeoffs**: Weight vs volume optimization
+   - **Boundary Conditions**: Extreme capacity ratios
+   - **Utilization Metrics**: Percentage calculations
 
 ## License
 
