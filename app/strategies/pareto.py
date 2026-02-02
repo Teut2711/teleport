@@ -3,135 +3,83 @@ from app.strategies.base import OptimizationStrategy
 from app.models import Truck, Order
 
 
-class ParetoOptimalStrategy(OptimizationStrategy):
+class DPParetoBitmaskStrategy(OptimizationStrategy):
+    """Dynamic Programming with Bitmask and Pareto-optimal frontier"""
+    
     def get_strategy_name(self) -> str:
-        return "Pareto-Optimal Solutions"
-
-    def optimize(
-        self, truck: Truck, orders: List[Order]
-    ) -> Tuple[List[str], int, int, int]:
-        # ---------- Step 1: prefilter ----------
-        filtered = [
-            o
-            for o in orders
-            if o.weight_lbs <= truck.max_weight_lbs
-            and o.volume_cuft <= truck.max_volume_cuft
-        ]
-
-        n = len(filtered)
+        return "Dynamic Programming with Pareto Frontier"
+    
+    def optimize(self, truck: Truck, orders: List[Order]) -> Tuple[List[str], int, int, int]:
+        orders = self.prefilter_orders(truck, orders)
+        n = len(orders)
+        
         if n == 0:
             return [], 0, 0, 0
-
-        # ---------- Step 2: conflict masks ----------
-        conflict = [0] * n
-        for i in range(n):
-            for j in range(n):
-                if i == j:
-                    continue
-                a, b = filtered[i], filtered[j]
-
-                if a.origin != b.origin or a.destination != b.destination:
-                    conflict[i] |= 1 << j
-                    continue
-
-                if max(a.pickup_date, b.pickup_date) > min(
-                    a.delivery_date, b.delivery_date
-                ):
-                    conflict[i] |= 1 << j
-                    continue
-
-                if a.is_hazmat != b.is_hazmat:
-                    conflict[i] |= 1 << j
-
-        # ---------- Step 3: DP enumerate feasible ----------
+        
+        conflict = self.build_conflict_masks(orders)
+        
         size = 1 << n
-        total_w = [0] * size
-        total_v = [0] * size
-        total_p = [0] * size
-        valid = [False] * size
-        valid[0] = True
-
-        feasible_masks = []
-
-        for mask in range(1, size):
-            lsb = mask & -mask
-            i = lsb.bit_length() - 1
-            prev = mask ^ lsb
-
-            if not valid[prev]:
+        # Store list of (weight, volume, payout, mask) for each mask
+        dp = [[] for _ in range(size)]
+        dp[0] = [(0, 0, 0, 0)]  # Starting state: weight, volume, payout, mask
+        
+        best_payout = 0
+        best_state = (0, 0, 0, 0)
+        
+        for mask in range(size):
+            if not dp[mask]:
                 continue
-
-            if conflict[i] & prev:
-                continue
-
-            w = total_w[prev] + filtered[i].weight_lbs
-            v = total_v[prev] + filtered[i].volume_cuft
-
-            if w > truck.max_weight_lbs or v > truck.max_volume_cuft:
-                continue
-
-            total_w[mask] = w
-            total_v[mask] = v
-            total_p[mask] = total_p[prev] + filtered[i].payout_cents
-            valid[mask] = True
-            feasible_masks.append(mask)
-
-        # ---------- Step 4: Pareto filtering ----------
-        pareto = []
-
-        for m in feasible_masks:
-            dominated = False
-            for pm in pareto:
-                if (
-                    total_p[pm] >= total_p[m]
-                    and total_w[pm] >= total_w[m]
-                    and total_v[pm] >= total_v[m]
-                    and (
-                        total_p[pm] > total_p[m]
-                        or total_w[pm] > total_w[m]
-                        or total_v[pm] > total_v[m]
-                    )
-                ):
-                    dominated = True
-                    break
-
-            if dominated:
-                continue
-
-            # Remove solutions dominated by m
-            pareto = [
-                pm
-                for pm in pareto
-                if not (
-                    total_p[m] >= total_p[pm]
-                    and total_w[m] >= total_w[pm]
-                    and total_v[m] >= total_v[pm]
-                    and (
-                        total_p[m] > total_p[pm]
-                        or total_w[m] > total_w[pm]
-                        or total_v[m] > total_v[pm]
-                    )
-                )
-            ]
-
-            pareto.append(m)
-
-        # ---------- Step 5: deterministic selection ----------
-        # Business rule: max payout → max utilization
-        best_mask = max(
-            pareto,
-            key=lambda m: (
-                total_p[m],
-                total_w[m] / truck.max_weight_lbs,
-                total_v[m] / truck.max_volume_cuft,
-            ),
-        )
-
-        selected_ids = [filtered[i].id for i in range(n) if best_mask & (1 << i)]
-
-        return (
-            selected_ids,
-            total_p[best_mask],
-            total_w[best_mask],
-            total_v[best_mask],
-        )
+                
+            # Try to add each order
+            for i in range(n):
+                if mask & (1 << i):
+                    continue
+                
+                new_mask = mask | (1 << i)
+                
+                # Check conflicts
+                if conflict[i] & mask:
+                    continue
+                
+                # Generate new states from current Pareto frontier
+                for w, v, p, _ in dp[mask]:
+                    new_w = w + orders[i].weight_lbs
+                    new_v = v + orders[i].volume_cuft
+                    new_p = p + orders[i].payout_cents
+                    
+                    if new_w > truck.max_weight_lbs or new_v > truck.max_volume_cuft:
+                        continue
+                    
+                    # Check if this state is dominated by or dominates existing states
+                    is_dominated = False
+                    to_remove = []
+                    
+                    for idx, (existing_w, existing_v, existing_p, _) in enumerate(dp[new_mask]):
+                        if (existing_w <= new_w and existing_v <= new_v and existing_p >= new_p):
+                            # New state is dominated
+                            is_dominated = True
+                            break
+                        if (new_w <= existing_w and new_v <= existing_v and new_p >= existing_p):
+                            # New state dominates existing one
+                            to_remove.append(idx)
+                    
+                    if not is_dominated:
+                        # Remove dominated states
+                        for idx in sorted(to_remove, reverse=True):
+                            dp[new_mask].pop(idx)
+                        # Add new state
+                        dp[new_mask].append((new_w, new_v, new_p, new_mask))
+                        
+                        if new_p > best_payout:
+                            best_payout = new_p
+                            best_state = (new_w, new_v, new_p, new_mask)
+        
+        # Reconstruct selected orders
+        selected_mask = best_state[3]
+        selected = [
+            orders[i].id
+            for i in range(n)
+            if selected_mask & (1 << i)
+        ]
+        
+        return selected, best_payout, best_state[0], best_state[1]

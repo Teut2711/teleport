@@ -1,46 +1,92 @@
 from sqlmodel import SQLModel, Field
+
 from typing import List, Optional
+
 from .truck import Truck
-from .order import Order
+
+from .order import OrderBase
 
 
-class ErrorResponse(SQLModel, table=False):
+
+
+
+class ErrorResponse(SQLModel):
+
     """Error response model for API exceptions."""
+
     
+
     error: str
+
     details: Optional[str] = None
 
 
-class OptimizationRequest(SQLModel, table=False):
+
+
+
+class OptimizationRequest(SQLModel):
+
     """Request model for load optimization API."""
-    
-    truck: Truck
-    orders: List[Order] 
+
     
 
-class OptimizationResponse(SQLModel, table=False):
-    """Response model for load optimization API."""
+    truck: Truck
+
+    orders: List[OrderBase] 
+
     
+
+
+
+class OptimizationResponse(SQLModel):
+
+    """Response model for load optimization API."""
+
+    
+
     truck_id: str
+
     selected_order_ids: List[str]
+
     total_payout_cents: int
+
     total_weight_lbs: int
+
     total_volume_cuft: int
+
     utilization_weight_percent: float
+
     utilization_volume_percent: float
+
+
+
 
 
 class OptimizationResult(SQLModel, table=True):
+
     """Database model for storing optimization results."""
+
     
+
     id: Optional[int] = Field(default=None, primary_key=True)
+
     truck_id: str
+
     selected_order_ids: str  # JSON string of selected order IDs
+
     total_payout_cents: int
+
     total_weight_lbs: int
+
     total_volume_cuft: int
+
     utilization_weight_percent: float
+
     utilization_volume_percent: float
+
     created_at: Optional[str] = Field(default=None)
+
     
+
     __tablename__ = "optimization_results"
+
